@@ -1,0 +1,28 @@
+{
+  "name": "timesheet-overtime-backend",
+  "version": "1.0.0",
+  "description": "Timesheet & Overtime Approval API (Team 11)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js",
+    "zip": "node scripts/zip-lambda.js",
+    "db:schema": "node db/apply-schema.js",
+    "db:seed": "node db/seed.js"
+  },
+  "dependencies": {
+    "@aws-sdk/client-dynamodb": "^3.1176.0",
+    "@aws-sdk/client-kms": "^3.1178.0",
+    "@aws-sdk/client-lambda": "^3.1176.0",
+    "@aws-sdk/client-sesv2": "^3.1176.0",
+    "@aws-sdk/client-ssm": "^3.1175.0",
+    "@aws-sdk/lib-dynamodb": "^3.1176.0",
+    "@neondatabase/serverless": "^1.2.1",
+    "cors": "^2.8.6",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "jsonwebtoken": "^9.0.3",
+    "serverless-http": "^4.0.0"
+  },
+  "private": true
+}
