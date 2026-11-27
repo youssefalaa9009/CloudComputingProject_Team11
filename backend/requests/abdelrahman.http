@@ -1,0 +1,128 @@
+@baseUrl = http://localhost:3000
+
+### setup: log in as manager1 (employee1 + employee2 are in his team)
+# @name manager
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{ "email": "manager1@demo.com", "password": "Password123" }
+
+### setup: log in as manager2
+# @name otherManager
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{ "email": "manager2@demo.com", "password": "Password123" }
+
+### setup: log in as employee1
+# @name employee
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{ "email": "employee1@demo.com", "password": "Password123" }
+
+### AP-01 pending list of my team -> 200, employee1's week with daysWaiting and overdue
+# @name pending
+GET {{baseUrl}}/api/approvals/pending
+Authorization: Bearer {{manager.response.body.$.token}}
+
+### AP-02 manager2 doesn't see it (not his team) -> 200 []
+GET {{baseUrl}}/api/approvals/pending
+Authorization: Bearer {{otherManager.response.body.$.token}}
+
+### AP-03 employee opens the approvals list -> 403 ROLE_NOT_ALLOWED
+GET {{baseUrl}}/api/approvals/pending
+Authorization: Bearer {{employee.response.body.$.token}}
+
+### AP-04 review: entries with project names + history -> 200
+GET {{baseUrl}}/api/approvals/timesheets/{{pending.response.body.$[0].id}}
+Authorization: Bearer {{manager.response.body.$.token}}
+
+### AP-05 manager2 tries to approve it -> 403 NOT_YOUR_TEAM
+POST {{baseUrl}}/api/approvals/timesheets/{{pending.response.body.$[0].id}}/approve
+Authorization: Bearer {{otherManager.response.body.$.token}}
+Content-Type: application/json
+
+{}
+
+### AP-06 return without a comment -> 400
+POST {{baseUrl}}/api/approvals/timesheets/{{pending.response.body.$[0].id}}/return
+Authorization: Bearer {{manager.response.body.$.token}}
+Content-Type: application/json
+
+{ "comment": "" }
+
+### AP-07 return with a comment -> 200 Returned, employee gets an email
+POST {{baseUrl}}/api/approvals/timesheets/{{pending.response.body.$[0].id}}/return
+Authorization: Bearer {{manager.response.body.$.token}}
+Content-Type: application/json
+
+{ "comment": "Please split the Friday hours by task." }
+
+### AP-08 approve it now (it's Returned, not Submitted) -> 409 NOT_SUBMITTED
+POST {{baseUrl}}/api/approvals/timesheets/{{pending.response.body.$[0].id}}/approve
+Authorization: Bearer {{manager.response.body.$.token}}
+Content-Type: application/json
+
+{}
+
+### AP-09 the employee resubmits (youssef's service) -> 200 Submitted
+POST {{baseUrl}}/api/timesheets/{{pending.response.body.$[0].id}}/submit
+Authorization: Bearer {{employee.response.body.$.token}}
+
+### AP-10 approve -> 200 Approved
+POST {{baseUrl}}/api/approvals/timesheets/{{pending.response.body.$[0].id}}/approve
+Authorization: Bearer {{manager.response.body.$.token}}
+Content-Type: application/json
+
+{ "comment": "Thanks" }
+
+### AP-11 history -> 200, 4 events in order: Submitted, Returned, Resubmitted, Approved
+GET {{baseUrl}}/api/approvals/history/{{pending.response.body.$[0].id}}
+Authorization: Bearer {{employee.response.body.$.token}}
+
+### setup for AP-12: log in as employee3 (manager2's team)
+# @name otherEmployee
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{ "email": "employee3@demo.com", "password": "Password123" }
+
+### AP-12 another employee reads that history -> 403
+GET {{baseUrl}}/api/approvals/history/{{pending.response.body.$[0].id}}
+Authorization: Bearer {{otherEmployee.response.body.$.token}}
+
+### AP-13 remind my team for the week of 4 Oct -> 200, employee2 reminded (not started), 1 already submitted
+POST {{baseUrl}}/api/approvals/reminders/employees
+Authorization: Bearer {{manager.response.body.$.token}}
+Content-Type: application/json
+
+{ "weekStart": "2026-10-04" }
+
+### AP-14 reminder for a week that isn't a Sunday -> 400 WEEK_NOT_SUNDAY
+POST {{baseUrl}}/api/approvals/reminders/employees
+Authorization: Bearer {{manager.response.body.$.token}}
+Content-Type: application/json
+
+{ "weekStart": "2026-10-05" }
+
+### AP-15 only the admin can remind the managers -> 403 for a manager
+POST {{baseUrl}}/api/approvals/reminders/managers
+Authorization: Bearer {{manager.response.body.$.token}}
+Content-Type: application/json
+
+{}
+
+### setup for AP-16: log in as admin
+# @name admin
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{ "email": "admin@demo.com", "password": "Password123" }
+
+### AP-16 admin reminds the managers about timesheets waiting 3+ days -> 200
+POST {{baseUrl}}/api/approvals/reminders/managers
+Authorization: Bearer {{admin.response.body.$.token}}
+Content-Type: application/json
+
+{}
