@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Timesheet & Overtime Approval</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+  <div id="login-page" class="login-box" hidden>
+    <h1>Timesheet & Overtime Approval</h1>
+    <form id="login-form">
+      <label>Email <input type="email" id="login-email" required></label>
+      <label>Password <input type="password" id="login-password" required></label>
+      <button type="submit">Log in</button>
+      <p id="login-msg" class="msg"></p>
+    </form>
+    <p class="note">Demo accounts (password Password123): admin@demo.com, manager1@demo.com, employee1@demo.com</p>
+  </div>
+
+  <div id="app-page" hidden>
+    <header class="topbar">
+      <strong>Timesheet System</strong>
+      <nav id="nav"></nav>
+      <span id="who"></span>
+      <button type="button" id="logout-btn" class="secondary small">Log out</button>
+    </header>
+    <main id="content" class="container"></main>
+  </div>
+
+  <script src="js/config.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/timesheet.js"></script>
+  <script src="js/users.js"></script>
+  <script src="js/approval.js"></script>
+  <script src="js/projects.js"></script>
+  <script src="js/team.js"></script>
+  <script src="js/reports.js"></script>
+  <script src="js/main.js"></script>
+</body>
+</html>
