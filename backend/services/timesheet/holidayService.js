@@ -1,11 +1,27 @@
 const { DynamoDBClient } = require('@aws-sdk/client-dynamodb');
 const { DynamoDBDocumentClient, GetCommand, PutCommand } = require('@aws-sdk/lib-dynamodb');
+const { SecretsManagerClient, GetSecretValueCommand } = require('@aws-sdk/client-secrets-manager');
 
 const ddb = DynamoDBDocumentClient.from(new DynamoDBClient({}));
+const secrets = new SecretsManagerClient({});
 const TABLE = process.env.HOLIDAY_CACHE_TABLE || 'TsHolidayCache';
 
+let apiKey = null;
+
+async function getApiKey() {
+  if (apiKey) return apiKey;
+  if (process.env.CALENDARIFIC_SECRET_ID) {
+    const out = await secrets.send(new GetSecretValueCommand({ SecretId: process.env.CALENDARIFIC_SECRET_ID }));
+    apiKey = out.SecretString;
+  } else {
+    apiKey = process.env.CALENDARIFIC_API_KEY;
+  }
+  return apiKey;
+}
+
 async function fetchFromApi(year) {
-  const url = `https://calendarific.com/api/v2/holidays?api_key=${process.env.CALENDARIFIC_API_KEY}&country=EG&year=${year}`;
+  const key = await getApiKey();
+  const url = `https://calendarific.com/api/v2/holidays?api_key=${key}&country=EG&year=${year}`;
   const response = await fetch(url);
   if (!response.ok) throw new Error(`calendarific answered ${response.status}`);
   const data = await response.json();
