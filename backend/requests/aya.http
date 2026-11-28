@@ -1,0 +1,123 @@
+@baseUrl = http://localhost:3000
+
+### setup: log in as admin
+# @name admin
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{ "email": "admin@demo.com", "password": "Password123" }
+
+### setup: log in as manager1
+# @name manager
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{ "email": "manager1@demo.com", "password": "Password123" }
+
+### setup: log in as employee1
+# @name employee
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{ "email": "employee1@demo.com", "password": "Password123" }
+
+### PR-01 create a project (code becomes upper case) -> 201
+# @name project
+POST {{baseUrl}}/api/projects
+Authorization: Bearer {{admin.response.body.$.token}}
+Content-Type: application/json
+
+{ "code": "prj-gamma", "name": "Gamma Website", "description": "Company website redesign" }
+
+### PR-02 same code again -> 409 PROJECT_CODE_TAKEN
+POST {{baseUrl}}/api/projects
+Authorization: Bearer {{admin.response.body.$.token}}
+Content-Type: application/json
+
+{ "code": "PRJ-GAMMA", "name": "Gamma Again" }
+
+### PR-03 invalid code (space and !) -> 400
+POST {{baseUrl}}/api/projects
+Authorization: Bearer {{admin.response.body.$.token}}
+Content-Type: application/json
+
+{ "code": "PRJ G!", "name": "Bad Code" }
+
+### PR-04 a manager can't create projects -> 403
+POST {{baseUrl}}/api/projects
+Authorization: Bearer {{manager.response.body.$.token}}
+Content-Type: application/json
+
+{ "code": "PRJ-X", "name": "Not Allowed" }
+
+### PR-05 search projects -> 200, only Gamma
+GET {{baseUrl}}/api/projects?search=gamma
+Authorization: Bearer {{admin.response.body.$.token}}
+
+### PR-06 assign employee1 to Gamma -> 201
+POST {{baseUrl}}/api/projects/{{project.response.body.$.id}}/assignments
+Authorization: Bearer {{admin.response.body.$.token}}
+Content-Type: application/json
+
+{ "employeeId": "{{employee.response.body.$.user.id}}" }
+
+### PR-07 assign him again -> 409 ALREADY_ASSIGNED
+POST {{baseUrl}}/api/projects/{{project.response.body.$.id}}/assignments
+Authorization: Bearer {{admin.response.body.$.token}}
+Content-Type: application/json
+
+{ "employeeId": "{{employee.response.body.$.user.id}}" }
+
+### PR-08 assign a manager to a project -> 400 WRONG_ROLE
+POST {{baseUrl}}/api/projects/{{project.response.body.$.id}}/assignments
+Authorization: Bearer {{admin.response.body.$.token}}
+Content-Type: application/json
+
+{ "employeeId": "{{manager.response.body.$.user.id}}" }
+
+### PR-09 archive Gamma -> 200 Archived
+PATCH {{baseUrl}}/api/projects/{{project.response.body.$.id}}
+Authorization: Bearer {{admin.response.body.$.token}}
+Content-Type: application/json
+
+{ "status": "Archived" }
+
+### PR-10 archived projects are not in the employee's list anymore -> 200 without Gamma
+GET {{baseUrl}}/api/projects/mine
+Authorization: Bearer {{employee.response.body.$.token}}
+
+### PR-11 manager1 sees only his own team -> 200, 2 people
+GET {{baseUrl}}/api/team
+Authorization: Bearer {{manager.response.body.$.token}}
+
+### PR-12 make a manager report to a manager -> 400 WRONG_ROLE
+PUT {{baseUrl}}/api/team/{{manager.response.body.$.user.id}}
+Authorization: Bearer {{admin.response.body.$.token}}
+Content-Type: application/json
+
+{ "managerId": "{{manager.response.body.$.user.id}}" }
+
+### PR-13 pay settings from Parameter Store -> 200 (120 EGP, x1.5)
+GET {{baseUrl}}/api/reports/settings
+Authorization: Bearer {{admin.response.body.$.token}}
+
+### PR-14 hours by project, October 2026 -> 200, only Approved hours, overtime cost = 2 x 120 x 1.5 = 360
+GET {{baseUrl}}/api/reports/hours-by-project?from=2026-10-01&to=2026-10-31
+Authorization: Bearer {{admin.response.body.$.token}}
+
+### PR-15 hours by employee as manager1 (own team only) -> 200
+GET {{baseUrl}}/api/reports/hours-by-employee?from=2026-10-01&to=2026-10-31
+Authorization: Bearer {{manager.response.body.$.token}}
+
+### PR-16 employees can't run reports -> 403
+GET {{baseUrl}}/api/reports/hours-by-project?from=2026-10-01&to=2026-10-31
+Authorization: Bearer {{employee.response.body.$.token}}
+
+### PR-17 "from" after "to" -> 400
+GET {{baseUrl}}/api/reports/hours-by-project?from=2026-10-31&to=2026-10-01
+Authorization: Bearer {{admin.response.body.$.token}}
+
+### PR-18 report history (DynamoDB) -> 200, newest first
+GET {{baseUrl}}/api/reports/history
+Authorization: Bearer {{admin.response.body.$.token}}
+
