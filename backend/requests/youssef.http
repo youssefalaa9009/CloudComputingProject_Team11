@@ -1,0 +1,222 @@
+@baseUrl = http://localhost:3000
+
+### AUTH-01 login as an employee (valid)
+# @name employee
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{ "email": "employee1@demo.com", "password": "Password123" }
+
+### AUTH-02 wrong password -> 401 INVALID_CREDENTIALS
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{ "email": "employee1@demo.com", "password": "WrongPassword1" }
+
+### AUTH-03 email missing -> 400 VALIDATION_ERROR
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{ "password": "Password123" }
+
+### AUTH-04 no token -> 401 UNAUTHORIZED
+GET {{baseUrl}}/api/auth/me
+
+### AUTH-05 fake token -> 401 INVALID_TOKEN
+GET {{baseUrl}}/api/auth/me
+Authorization: Bearer abc.def.ghi
+
+### AUTH-06 login as admin
+# @name admin
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{ "email": "admin@demo.com", "password": "Password123" }
+
+### AUTH-07 employee opens the admin users page -> 403 ROLE_NOT_ALLOWED
+GET {{baseUrl}}/api/users
+Authorization: Bearer {{employee.response.body.$.token}}
+
+### AUTH-08 admin creates a user -> 201
+POST {{baseUrl}}/api/users
+Authorization: Bearer {{admin.response.body.$.token}}
+Content-Type: application/json
+
+{ "fullName": "Hana Employee", "email": "hana@demo.com", "password": "Password123", "role": "Employee" }
+
+### AUTH-09 same email again -> 409 EMAIL_TAKEN
+POST {{baseUrl}}/api/users
+Authorization: Bearer {{admin.response.body.$.token}}
+Content-Type: application/json
+
+{ "fullName": "Hana Again", "email": "hana@demo.com", "password": "Password123", "role": "Employee" }
+
+### AUTH-10 weak password (no digit) -> 400
+POST {{baseUrl}}/api/users
+Authorization: Bearer {{admin.response.body.$.token}}
+Content-Type: application/json
+
+{ "fullName": "Weak Password", "email": "weak@demo.com", "password": "password", "role": "Employee" }
+
+### AUTH-11 search users by role -> 200, only managers
+GET {{baseUrl}}/api/users?role=Manager
+Authorization: Bearer {{admin.response.body.$.token}}
+
+### AUTH-12 admin tries to deactivate himself -> 409 SELF_LOCKOUT
+PATCH {{baseUrl}}/api/users/{{admin.response.body.$.user.id}}
+Authorization: Bearer {{admin.response.body.$.token}}
+Content-Type: application/json
+
+{ "isActive": false }
+
+### TS-01 create a timesheet for the week of 4 Oct 2026 -> 201 Draft
+# @name sheet
+POST {{baseUrl}}/api/timesheets
+Authorization: Bearer {{employee.response.body.$.token}}
+Content-Type: application/json
+
+{ "weekStart": "2026-10-04" }
+
+### TS-02 same week again -> 409 TIMESHEET_EXISTS
+POST {{baseUrl}}/api/timesheets
+Authorization: Bearer {{employee.response.body.$.token}}
+Content-Type: application/json
+
+{ "weekStart": "2026-10-04" }
+
+### TS-03 week that doesn't start on a Sunday -> 400 WEEK_NOT_SUNDAY
+POST {{baseUrl}}/api/timesheets
+Authorization: Bearer {{employee.response.body.$.token}}
+Content-Type: application/json
+
+{ "weekStart": "2026-10-05" }
+
+### TS-04 future week -> 400 FUTURE_WEEK
+POST {{baseUrl}}/api/timesheets
+Authorization: Bearer {{employee.response.body.$.token}}
+Content-Type: application/json
+
+{ "weekStart": "2030-01-06" }
+
+### TS-05 my projects (from aya's service), we use the first one below
+# @name myProjects
+GET {{baseUrl}}/api/projects/mine
+Authorization: Bearer {{employee.response.body.$.token}}
+
+### TS-06 add a normal weekday entry (Monday) -> 201, isWeekend false
+POST {{baseUrl}}/api/timesheets/{{sheet.response.body.$.id}}/entries
+Authorization: Bearer {{employee.response.body.$.token}}
+Content-Type: application/json
+
+{ "projectId": "{{myProjects.response.body.$[0].id}}", "entryDate": "2026-10-05", "regularHours": 8, "overtimeHours": 0 }
+
+### TS-07 add an entry on a public holiday (6 Oct, Armed Forces Day) -> 201, isHoliday true
+POST {{baseUrl}}/api/timesheets/{{sheet.response.body.$.id}}/entries
+Authorization: Bearer {{employee.response.body.$.token}}
+Content-Type: application/json
+
+{ "projectId": "{{myProjects.response.body.$[0].id}}", "entryDate": "2026-10-06", "regularHours": 4, "overtimeHours": 0 }
+
+### TS-08 add a Friday entry with overtime -> 201, isWeekend true, overtimeEligible true
+# @name fridayEntry
+POST {{baseUrl}}/api/timesheets/{{sheet.response.body.$.id}}/entries
+Authorization: Bearer {{employee.response.body.$.token}}
+Content-Type: application/json
+
+{ "projectId": "{{myProjects.response.body.$[0].id}}", "entryDate": "2026-10-09", "regularHours": 0, "overtimeHours": 3, "overtimeReason": "Release deadline" }
+
+### TS-09 overtime without a reason -> 400
+POST {{baseUrl}}/api/timesheets/{{sheet.response.body.$.id}}/entries
+Authorization: Bearer {{employee.response.body.$.token}}
+Content-Type: application/json
+
+{ "projectId": "{{myProjects.response.body.$[0].id}}", "entryDate": "2026-10-07", "regularHours": 8, "overtimeHours": 2 }
+
+### TS-10 more than 24 hours on one day (8 h already on Monday) -> 400 DAILY_LIMIT_EXCEEDED
+POST {{baseUrl}}/api/timesheets/{{sheet.response.body.$.id}}/entries
+Authorization: Bearer {{employee.response.body.$.token}}
+Content-Type: application/json
+
+{ "projectId": "{{myProjects.response.body.$[0].id}}", "entryDate": "2026-10-05", "regularHours": 17, "overtimeHours": 0 }
+
+### TS-11 date outside the timesheet's week -> 400 DATE_OUTSIDE_WEEK
+POST {{baseUrl}}/api/timesheets/{{sheet.response.body.$.id}}/entries
+Authorization: Bearer {{employee.response.body.$.token}}
+Content-Type: application/json
+
+{ "projectId": "{{myProjects.response.body.$[0].id}}", "entryDate": "2026-10-12", "regularHours": 8, "overtimeHours": 0 }
+
+### TS-12 a project the employee is not assigned to -> 400 PROJECT_NOT_ASSIGNED (random id)
+POST {{baseUrl}}/api/timesheets/{{sheet.response.body.$.id}}/entries
+Authorization: Bearer {{employee.response.body.$.token}}
+Content-Type: application/json
+
+{ "projectId": "11111111-1111-4111-8111-111111111111", "entryDate": "2026-10-08", "regularHours": 8, "overtimeHours": 0 }
+
+### TS-13 edit the Friday entry (3 -> 2 overtime hours) -> 200
+PUT {{baseUrl}}/api/timesheets/{{sheet.response.body.$.id}}/entries/{{fridayEntry.response.body.$.id}}
+Authorization: Bearer {{employee.response.body.$.token}}
+Content-Type: application/json
+
+{ "projectId": "{{myProjects.response.body.$[0].id}}", "entryDate": "2026-10-09", "regularHours": 0, "overtimeHours": 2, "overtimeReason": "Release deadline" }
+
+### TS-14 search my Draft timesheets -> 200, totals 12 regular + 2 overtime
+GET {{baseUrl}}/api/timesheets?status=Draft
+Authorization: Bearer {{employee.response.body.$.token}}
+
+### setup for TS-15: log in as another employee (employee3)
+# @name other
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{ "email": "employee3@demo.com", "password": "Password123" }
+
+### TS-15 another employee opens my timesheet -> 403 NOT_YOUR_TIMESHEET
+GET {{baseUrl}}/api/timesheets/{{sheet.response.body.$.id}}
+Authorization: Bearer {{other.response.body.$.token}}
+
+### TS-16 submit -> 200 Submitted (the manager gets an email from abdelrahman's service)
+POST {{baseUrl}}/api/timesheets/{{sheet.response.body.$.id}}/submit
+Authorization: Bearer {{employee.response.body.$.token}}
+
+### TS-17 change it after submitting -> 409 TIMESHEET_LOCKED
+POST {{baseUrl}}/api/timesheets/{{sheet.response.body.$.id}}/entries
+Authorization: Bearer {{employee.response.body.$.token}}
+Content-Type: application/json
+
+{ "projectId": "{{myProjects.response.body.$[0].id}}", "entryDate": "2026-10-08", "regularHours": 8, "overtimeHours": 0 }
+
+### setup for TS-18: a new empty timesheet for the week of 11 Oct
+# @name emptySheet
+POST {{baseUrl}}/api/timesheets
+Authorization: Bearer {{employee.response.body.$.token}}
+Content-Type: application/json
+
+{ "weekStart": "2026-10-11" }
+
+### TS-18 submit an empty timesheet -> 400 EMPTY_TIMESHEET
+POST {{baseUrl}}/api/timesheets/{{emptySheet.response.body.$.id}}/submit
+Authorization: Bearer {{employee.response.body.$.token}}
+
+### TS-19 delete that empty draft -> 204
+DELETE {{baseUrl}}/api/timesheets/{{emptySheet.response.body.$.id}}
+Authorization: Bearer {{employee.response.body.$.token}}
+
+### setup for the KMS tests: a new timesheet for the week of 18 Oct
+# @name kmsSheet
+POST {{baseUrl}}/api/timesheets
+Authorization: Bearer {{employee.response.body.$.token}}
+Content-Type: application/json
+
+{ "weekStart": "2026-10-18" }
+
+### KMS-02 entry with a private overtime reason and notes -> 201, the answer shows them as plain text
+POST {{baseUrl}}/api/timesheets/{{kmsSheet.response.body.$.id}}/entries
+Authorization: Bearer {{employee.response.body.$.token}}
+Content-Type: application/json
+
+{ "projectId": "{{myProjects.response.body.$[0].id}}", "entryDate": "2026-10-19", "regularHours": 8, "overtimeHours": 2, "overtimeReason": "Stayed late after a medical appointment", "notes": "Private note for my manager" }
+
+### KMS-05 read the timesheet back -> 200, reason and notes decrypted
+GET {{baseUrl}}/api/timesheets/{{kmsSheet.response.body.$.id}}
+Authorization: Bearer {{employee.response.body.$.token}}
