@@ -1,5 +1,5 @@
 const events = require('./approvalEventRepository');
-const { notify } = require('./notifier');
+const { notify, announceOvertime } = require('./notifier');
 const v = require('../../shared/validate');
 const dates = require('../../shared/dates');
 const { callService } = require('../../shared/internal');
@@ -119,7 +119,15 @@ async function decide(req, res, decision) {
     employeeName: employee.fullName, managerName: req.user.name, weekStart: sheet.weekStart, comment
   });
 
-  res.status(200).json({ timesheet: updated, event, emailStatus });
+  let overtimeAlert = 'not needed';
+  if (decision === 'Approved' && sheet.overtimeHours > 0) {
+    overtimeAlert = await announceOvertime({
+      timesheetId: sheet.id, employeeName: employee.fullName, managerName: req.user.name,
+      weekStart: sheet.weekStart, overtimeHours: sheet.overtimeHours
+    });
+  }
+
+  res.status(200).json({ timesheet: updated, event, emailStatus, overtimeAlert });
 }
 
 const approve = (req, res) => decide(req, res, 'Approved');

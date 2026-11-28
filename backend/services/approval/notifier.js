@@ -1,6 +1,8 @@
 const { SESv2Client, SendEmailCommand } = require('@aws-sdk/client-sesv2');
+const { SNSClient, PublishCommand } = require('@aws-sdk/client-sns');
 
 const ses = new SESv2Client({});
+const sns = new SNSClient({});
 
 function buildEmail(type, d) {
   if (type === 'Submitted' || type === 'Resubmitted') {
@@ -52,4 +54,21 @@ async function notify(type, to, details) {
   }
 }
 
-module.exports = { notify };
+async function announceOvertime(details) {
+  if (!process.env.OVERTIME_TOPIC_ARN) return 'not configured';
+  try {
+    await sns.send(new PublishCommand({
+      TopicArn: process.env.OVERTIME_TOPIC_ARN,
+      Subject: `Overtime approved: ${details.employeeName}, week of ${details.weekStart}`,
+      Message: `${details.managerName} approved ${details.overtimeHours} overtime hours for ${details.employeeName} `
+        + `(week of ${details.weekStart}, timesheet ${details.timesheetId}).`
+    }));
+    console.log(`overtime alert published: ${details.timesheetId}`);
+    return 'published';
+  } catch (error) {
+    console.error('overtime alert failed', error.message);
+    return 'failed';
+  }
+}
+
+module.exports = { notify, announceOvertime };
